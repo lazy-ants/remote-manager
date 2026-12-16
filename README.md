@@ -31,7 +31,7 @@ It means "user@domain:port", however the port is optional.
 ### 4. Running configuration
 With docker:
 ```
-docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/id_rsa:/root/.ssh/known_hosts remote-manager ./run app:validate-config
+docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/known_hosts:/root/.ssh/known_hosts remote-manager ./run app:validate-config
 ```
 With docker compose:
 ```
@@ -41,13 +41,20 @@ docker compose run remote-manager ./run app:validate-config
 
 ![validate](https://user-images.githubusercontent.com/249065/81821063-ba509200-9531-11ea-85eb-ef735ab42f1f.png)
 
+#### Host key verification
+
+Server host keys are verified against `~/.ssh/known_hosts` (or the file in `$SSH_KNOWN_HOSTS` or
+`--known-hosts`). Connect to each server once with `ssh` so its key is recorded; a server that is
+missing or whose key has changed is refused. `--insecure-skip-host-key-check` disables the check, but
+it allows anyone on the network to impersonate your servers, so avoid it outside throwaway setups.
+
 ### 5. Run you first command to see e.g. the server uptime
 
 To test this setup run
 
 With docker
 ```
-docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/id_rsa:/root/.ssh/known_hosts remote-manager ./run app:uptime
+docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/known_hosts:/root/.ssh/known_hosts remote-manager ./run app:uptime
 ```
 
 with docker composer:
@@ -197,8 +204,8 @@ In case you want to simplify using this tool you may want to add aliases.
 
 In case you have OS specific options like "UseKeychain yes" on MacOS in your .ssh/config: 
 ```
-alias reman-cli='docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/id_rsa:/root/.ssh/known_hosts remote-manager'
-alias reman-console='docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/id_rsa:/root/.ssh/known_hosts remote-manager ./run'
+alias reman-cli='docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/known_hosts:/root/.ssh/known_hosts remote-manager'
+alias reman-console='docker run -it --rm -v "$PWD":/usr/src/remote-manager -v ~/.ssh/id_rsa:/root/.ssh/id_rsa -v ~/.ssh/id_rsa.pub:/root/.ssh/id_rsa.pub -v ~/.ssh/known_hosts:/root/.ssh/known_hosts remote-manager ./run'
 ```
 
 Otherwise, you can simply map the whole .ssh directory:

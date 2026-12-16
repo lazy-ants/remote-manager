@@ -16,10 +16,13 @@ Please do not open a public issue for a security problem.
 Include the version, what you did, what you expected and what happened. We aim to acknowledge a report
 within a few working days and will keep you updated until it is fixed.
 
-## Known limitations
+## Host key verification
 
-- **SSH host keys are not verified.** Connections currently accept any host key, so a network attacker
-  who can intercept traffic could impersonate a server. Use the tool only on networks you trust until
-  verification against `known_hosts` is added.
-- Authentication uses your SSH agent and private keys. The tool does not store credentials itself, but
-  the commands it runs and their output are printed to your terminal.
+Server host keys are checked against `known_hosts`, and unknown or changed keys are refused. The
+`--insecure-skip-host-key-check` flag turns the check off: only use it on networks you fully trust,
+because it lets a network attacker impersonate a server.
+
+## What the tool handles
+
+Authentication uses your SSH agent and private keys. The tool does not store credentials itself, but
+the commands it runs and their output are printed to your terminal.
