@@ -24,15 +24,22 @@ type Executor interface {
 
 // SSHClient implements Executor using native Go SSH.
 type SSHClient struct {
-	mu      sync.Mutex
-	clients map[string]*ssh.Client
-	signers []ssh.Signer
+	mu          sync.Mutex
+	clients     map[string]*ssh.Client
+	signers     []ssh.Signer
+	hostKeyFunc ssh.HostKeyCallback
 }
 
 // NewSSHClient creates a new SSH client with key loading from SSH agent and PPK_NAMES.
-func NewSSHClient() (*SSHClient, error) {
+// Server host keys are verified against known_hosts unless hostKeys.Insecure is set.
+func NewSSHClient(hostKeys HostKeyOptions) (*SSHClient, error) {
+	hostKeyFunc, err := hostKeys.callback()
+	if err != nil {
+		return nil, err
+	}
 	c := &SSHClient{
-		clients: make(map[string]*ssh.Client),
+		clients:     make(map[string]*ssh.Client),
+		hostKeyFunc: hostKeyFunc,
 	}
 
 	// Try SSH agent first (handles passphrase-protected keys that are already unlocked)
@@ -109,13 +116,13 @@ func (c *SSHClient) getClient(instance config.ServerInstance) (*ssh.Client, erro
 		Auth: []ssh.AuthMethod{
 			ssh.PublicKeys(c.signers...),
 		},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: c.hostKeyFunc,
 	}
 
 	addr := fmt.Sprintf("%s:%d", host, port)
 	client, err := ssh.Dial("tcp", addr, sshConfig)
 	if err != nil {
-		return nil, &ConnError{Host: instance.Name, Addr: addr, Err: err}
+		return nil, &ConnError{Host: instance.Name, Addr: addr, Err: explainHostKeyError(err)}
 	}
 
 	c.clients[instance.ConnectionString] = client

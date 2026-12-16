@@ -20,6 +20,9 @@ var (
 	concurrency int
 	timeout     time.Duration
 	appVersion  string
+
+	insecureHostKeys bool
+	knownHostsPath   string
 )
 
 func newRootCmd(version string) *cobra.Command {
@@ -33,6 +36,8 @@ func newRootCmd(version string) *cobra.Command {
 	rootCmd.PersistentFlags().StringVarP(&configPath, "config", "c", "config.json", "Path to config file")
 	rootCmd.PersistentFlags().IntVar(&concurrency, "concurrency", 20, "Maximum concurrent SSH connections")
 	rootCmd.PersistentFlags().DurationVar(&timeout, "timeout", 120*time.Second, "Timeout per server")
+	rootCmd.PersistentFlags().StringVar(&knownHostsPath, "known-hosts", "", "known_hosts file used to verify server keys (default: $SSH_KNOWN_HOSTS or ~/.ssh/known_hosts)")
+	rootCmd.PersistentFlags().BoolVar(&insecureHostKeys, "insecure-skip-host-key-check", false, "Do not verify server host keys (unsafe: allows impersonation)")
 
 	return rootCmd
 }
@@ -50,7 +55,7 @@ func setup(cmd *cobra.Command) (*config.Config, ssh.Executor, error) {
 		cfg.FilterByTags(strings.Split(tags, ","))
 	}
 
-	client, err := ssh.NewSSHClient()
+	client, err := ssh.NewSSHClient(ssh.HostKeyOptions{Insecure: insecureHostKeys, KnownHostsPath: knownHostsPath})
 	if err != nil {
 		return nil, nil, err
 	}
