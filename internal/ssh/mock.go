@@ -8,10 +8,10 @@ import (
 
 // MockExecutor implements Executor for testing.
 type MockExecutor struct {
-	RunFunc                func(ctx context.Context, instance config.ServerInstance, command string) (string, error)
-	RunWithSudoFunc        func(ctx context.Context, instance config.ServerInstance, command string) (string, error)
+	RunFunc                 func(ctx context.Context, instance config.ServerInstance, command string) (string, error)
+	RunWithSudoFunc         func(ctx context.Context, instance config.ServerInstance, command string) (string, error)
 	RunWithSudoAndStdinFunc func(ctx context.Context, instance config.ServerInstance, command string, stdinContent string) (string, error)
-	Closed                 bool
+	Closed                  bool
 }
 
 func (m *MockExecutor) Run(ctx context.Context, instance config.ServerInstance, command string) (string, error) {

@@ -155,11 +155,11 @@ func TestFilterByNames(t *testing.T) {
 
 func TestParseConnectionString(t *testing.T) {
 	tests := []struct {
-		input    string
-		user     string
-		host     string
-		port     int
-		wantErr  bool
+		input   string
+		user    string
+		host    string
+		port    int
+		wantErr bool
 	}{
 		{"user@host", "user", "host", 22, false},
 		{"user@host:2222", "user", "host", 2222, false},
