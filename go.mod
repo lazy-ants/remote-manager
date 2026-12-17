@@ -1,6 +1,6 @@
 module github.com/lazy-ants/remote-manager
 
-go 1.26.1
+go 1.26.12
 
 require (
 	github.com/fatih/color v1.19.0
