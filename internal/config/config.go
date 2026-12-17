@@ -117,14 +117,15 @@ func ParseConnectionString(cs string) (user, host string, port int, err error) {
 	user = cs[:atIdx]
 	hostPort := cs[atIdx+1:]
 
-	if colonIdx := strings.LastIndex(hostPort, ":"); colonIdx >= 0 {
-		host = hostPort[:colonIdx]
-		port, err = strconv.Atoi(hostPort[colonIdx+1:])
-		if err != nil {
-			return "", "", 0, fmt.Errorf("invalid port in %q: %w", cs, err)
+	host, portText, err := splitHostPort(hostPort)
+	if err != nil {
+		return "", "", 0, fmt.Errorf("invalid connection string %q: %w", cs, err)
+	}
+	if portText != nil {
+		port, err = strconv.Atoi(*portText)
+		if err != nil || port < 1 || port > 65535 {
+			return "", "", 0, fmt.Errorf("invalid port in %q", cs)
 		}
-	} else {
-		host = hostPort
 	}
 
 	if user == "" || host == "" {
@@ -132,6 +133,30 @@ func ParseConnectionString(cs string) (user, host string, port int, err error) {
 	}
 
 	return user, host, port, nil
+}
+
+// splitHostPort accepts host, host:port, [ipv6], [ipv6]:port and a bare IPv6
+// address, which cannot carry a port. port is nil when none was written.
+func splitHostPort(s string) (host string, port *string, err error) {
+	if rest, ok := strings.CutPrefix(s, "["); ok {
+		host, after, closed := strings.Cut(rest, "]")
+		if !closed {
+			return "", nil, fmt.Errorf("missing ] after IPv6 address")
+		}
+		if after == "" {
+			return host, nil, nil
+		}
+		p, ok := strings.CutPrefix(after, ":")
+		if !ok {
+			return "", nil, fmt.Errorf("unexpected %q after ]", after)
+		}
+		return host, &p, nil
+	}
+	if strings.Count(s, ":") == 1 {
+		host, p, _ := strings.Cut(s, ":")
+		return host, &p, nil
+	}
+	return s, nil, nil
 }
 
 func splitTags(s string) []string {

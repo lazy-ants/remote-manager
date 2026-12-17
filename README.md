@@ -165,6 +165,9 @@ You can add to each server instance in the config.json tags, e.g.
 }
 ```
 
+`connection-string` is `user@host` or `user@host:port`. Write an IPv6 address with a port as
+`user@[2001:db8::1]:2222`.
+
 and call every command with tags of servers you need:
 
 ```bash

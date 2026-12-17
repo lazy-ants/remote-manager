@@ -168,6 +168,15 @@ func TestParseConnectionString(t *testing.T) {
 		{"@host", "", "", 0, true},
 		{"user@", "", "", 0, true},
 		{"user@host:abc", "", "", 0, true},
+		{"user@host:", "", "", 0, true},
+		{"user@host:0", "", "", 0, true},
+		{"user@host:65536", "", "", 0, true},
+		{"user@2001:db8::1", "user", "2001:db8::1", 22, false},
+		{"user@[2001:db8::1]", "user", "2001:db8::1", 22, false},
+		{"user@[::1]:2222", "user", "::1", 2222, false},
+		{"user@[::1", "", "", 0, true},
+		{"user@[::1]2222", "", "", 0, true},
+		{"user@[]:22", "", "", 0, true},
 	}
 
 	for _, tt := range tests {

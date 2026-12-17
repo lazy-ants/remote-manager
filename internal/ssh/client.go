@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -119,7 +120,7 @@ func (c *SSHClient) getClient(instance config.ServerInstance) (*ssh.Client, erro
 		HostKeyCallback: c.hostKeyFunc,
 	}
 
-	addr := fmt.Sprintf("%s:%d", host, port)
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
 	client, err := ssh.Dial("tcp", addr, sshConfig)
 	if err != nil {
 		return nil, &ConnError{Host: instance.Name, Addr: addr, Err: explainHostKeyError(err)}
