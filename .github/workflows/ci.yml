@@ -5,6 +5,8 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  schedule:
+    - cron: "43 5 * * 1" # new advisories appear without new commits
 
 jobs:
   test:
@@ -21,3 +23,13 @@ jobs:
 
       - name: Build
         run: CGO_ENABLED=0 go build -o remote-manager .
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          # The same toolchain the release is built with.
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
