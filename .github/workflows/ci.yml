@@ -33,3 +33,11 @@ jobs:
           # The same toolchain the release is built with.
           go-version-file: go.mod
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t remote-manager .
+      - name: The image starts and prints help
+        run: docker run --rm remote-manager --help
