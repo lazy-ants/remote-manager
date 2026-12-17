@@ -8,3 +8,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The Go image follows go.mod: a minor bump needs both changed together.
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
