@@ -1,11 +1,12 @@
-version: '3.3'
-
 services:
     remote-manager:
         container_name: remote-manager
         build:
           context: .
           dockerfile: Dockerfile
+        working_dir: /usr/src/remote-manager
+        environment:
+            - PPK_NAMES=id_rsa
         volumes:
             - .:/usr/src/remote-manager
             - ~/.ssh/id_rsa:/root/.ssh/id_rsa
