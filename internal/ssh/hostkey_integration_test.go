@@ -1,6 +1,7 @@
 package ssh
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"fmt"
@@ -15,8 +16,8 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
-// startServer runs a throwaway SSH server that accepts any public key and returns
-// its address and host public key.
+// startServer runs a throwaway SSH server that accepts any public key, answers every
+// command with "ok" and returns its address and host public key.
 func startServer(t *testing.T) (string, ssh.PublicKey) {
 	t.Helper()
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
@@ -50,12 +51,28 @@ func startServer(t *testing.T) (string, ssh.PublicKey) {
 				defer sc.Close()
 				go ssh.DiscardRequests(reqs)
 				for ch := range chans {
-					ch.Reject(ssh.Prohibited, "no sessions in tests")
+					go answerExec(ch)
 				}
 			}()
 		}
 	}()
 	return ln.Addr().String(), hostSigner.PublicKey()
+}
+
+func answerExec(newCh ssh.NewChannel) {
+	ch, reqs, err := newCh.Accept()
+	if err != nil {
+		return
+	}
+	defer ch.Close()
+	for req := range reqs {
+		req.Reply(req.Type == "exec", nil)
+		if req.Type == "exec" {
+			ch.Write([]byte("ok\n"))
+			ch.SendRequest("exit-status", false, []byte{0, 0, 0, 0})
+			return
+		}
+	}
 }
 
 func clientFor(t *testing.T, opts HostKeyOptions) *SSHClient {
@@ -93,7 +110,7 @@ func TestConnectsToATrustedServer(t *testing.T) {
 	addr, key := startServer(t)
 	c := clientFor(t, HostKeyOptions{KnownHostsPath: trustFile(t, addr, key)})
 	defer c.Close()
-	if _, err := c.getClient(instance(addr)); err != nil {
+	if _, err := c.getClient(context.Background(), instance(addr)); err != nil {
 		t.Fatalf("trusted server refused: %v", err)
 	}
 }
@@ -103,7 +120,7 @@ func TestRefusesAnUnknownServer(t *testing.T) {
 	other, otherKey := startServer(t) // a different server's key is on file, not this one's
 	c := clientFor(t, HostKeyOptions{KnownHostsPath: trustFile(t, other, otherKey)})
 	defer c.Close()
-	_, err := c.getClient(instance(addr))
+	_, err := c.getClient(context.Background(), instance(addr))
 	if err == nil || !strings.Contains(err.Error(), "not in known_hosts") {
 		t.Fatalf("want an unknown-host refusal, got %v", err)
 	}
@@ -114,7 +131,7 @@ func TestRefusesAServerWhoseKeyChanged(t *testing.T) {
 	_, staleKey := startServer(t) // known_hosts holds an old key for this address
 	c := clientFor(t, HostKeyOptions{KnownHostsPath: trustFile(t, addr, staleKey)})
 	defer c.Close()
-	_, err := c.getClient(instance(addr))
+	_, err := c.getClient(context.Background(), instance(addr))
 	if err == nil || !strings.Contains(err.Error(), "CHANGED") {
 		t.Fatalf("want a changed-key refusal, got %v", err)
 	}
@@ -124,7 +141,7 @@ func TestInsecureOptOutStillConnects(t *testing.T) {
 	addr, _ := startServer(t)
 	c := clientFor(t, HostKeyOptions{Insecure: true})
 	defer c.Close()
-	if _, err := c.getClient(instance(addr)); err != nil {
+	if _, err := c.getClient(context.Background(), instance(addr)); err != nil {
 		t.Fatalf("insecure mode should connect: %v", err)
 	}
 }

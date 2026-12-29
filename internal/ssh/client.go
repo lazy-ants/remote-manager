@@ -92,19 +92,24 @@ func loadKey(path string) (ssh.Signer, error) {
 	return ssh.ParsePrivateKey(data)
 }
 
-func (c *SSHClient) getClient(instance config.ServerInstance) (*ssh.Client, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// getClient returns a live connection to the instance, reusing a cached one when
+// it still answers. The lock only guards the cache: network calls happen outside
+// it, so a server that does not respond cannot hold up the others.
+func (c *SSHClient) getClient(ctx context.Context, instance config.ServerInstance) (*ssh.Client, error) {
+	key := instance.ConnectionString
 
-	if client, ok := c.clients[instance.ConnectionString]; ok {
-		// Test if connection is still alive
-		_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
-		if err == nil {
-			return client, nil
+	c.mu.Lock()
+	cached := c.clients[key]
+	c.mu.Unlock()
+
+	if cached != nil {
+		if isAlive(ctx, cached) {
+			return cached, nil
 		}
-		// Connection dead, remove and reconnect
-		client.Close()
-		delete(c.clients, instance.ConnectionString)
+		c.drop(key, cached)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 	}
 
 	user, host, port, err := config.ParseConnectionString(instance.ConnectionString)
@@ -121,17 +126,67 @@ func (c *SSHClient) getClient(instance config.ServerInstance) (*ssh.Client, erro
 	}
 
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	client, err := ssh.Dial("tcp", addr, sshConfig)
+	client, err := dial(ctx, addr, sshConfig)
 	if err != nil {
 		return nil, &ConnError{Host: instance.Name, Addr: addr, Err: explainHostKeyError(err)}
 	}
 
-	c.clients[instance.ConnectionString] = client
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if other := c.clients[key]; other != nil {
+		// Another instance with the same connection string connected meanwhile.
+		client.Close()
+		return other, nil
+	}
+	c.clients[key] = client
 	return client, nil
 }
 
+// drop closes a connection and forgets it, unless it was already replaced.
+func (c *SSHClient) drop(key string, client *ssh.Client) {
+	c.mu.Lock()
+	if c.clients[key] == client {
+		delete(c.clients, key)
+	}
+	c.mu.Unlock()
+	client.Close()
+}
+
+// isAlive reports whether the server answers a keepalive before ctx ends.
+func isAlive(ctx context.Context, client *ssh.Client) bool {
+	stop := context.AfterFunc(ctx, func() { client.Close() })
+	defer stop()
+	_, _, err := client.SendRequest("keepalive@openssh.com", true, nil)
+	return err == nil
+}
+
+// dial is ssh.Dial bounded by ctx, the handshake included: a host that accepts the
+// TCP connection and then stays silent would otherwise block forever.
+func dial(ctx context.Context, addr string, cfg *ssh.ClientConfig) (*ssh.Client, error) {
+	var d net.Dialer
+	conn, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	sshConn, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
+	if !stop() && err == nil {
+		sshConn.Close()
+		err = ctx.Err()
+	}
+	if err != nil {
+		conn.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, err
+	}
+	return ssh.NewClient(sshConn, chans, reqs), nil
+}
+
 func (c *SSHClient) runSession(ctx context.Context, instance config.ServerInstance, command string, stdin string) (string, error) {
-	client, err := c.getClient(instance)
+	client, err := c.getClient(ctx, instance)
 	if err != nil {
 		return "", err
 	}
@@ -139,9 +194,7 @@ func (c *SSHClient) runSession(ctx context.Context, instance config.ServerInstan
 	session, err := client.NewSession()
 	if err != nil {
 		// Connection may have gone stale between getClient and NewSession
-		c.mu.Lock()
-		delete(c.clients, instance.ConnectionString)
-		c.mu.Unlock()
+		c.drop(instance.ConnectionString, client)
 		return "", &ConnError{Host: instance.Name, Err: err}
 	}
 	defer session.Close()

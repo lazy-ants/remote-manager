@@ -4,10 +4,31 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"time"
 
+	"github.com/lazy-ants/remote-manager/internal/config"
 	"github.com/lazy-ants/remote-manager/internal/output"
+	"github.com/lazy-ants/remote-manager/internal/ssh"
 	"github.com/spf13/cobra"
 )
+
+// validateInstance returns the name, "login possible" and "sudo possible" columns.
+// Both checks together may take at most limit.
+func validateInstance(client ssh.Executor, inst config.ServerInstance, limit time.Duration) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+
+	if result, err := client.Run(ctx, inst, "whoami"); err != nil || result == "" {
+		return []string{inst.Name, "no", "n/a"}
+	}
+	if inst.SudoPassword == "" {
+		return []string{inst.Name, "yes", "n/a"}
+	}
+	if result, err := client.RunWithSudo(ctx, inst, "whoami"); err != nil || result == "" {
+		return []string{inst.Name, "yes", "no"}
+	}
+	return []string{inst.Name, "yes", "yes"}
+}
 
 func newValidateConfigCmd() *cobra.Command {
 	return &cobra.Command{
@@ -25,32 +46,7 @@ func newValidateConfigCmd() *cobra.Command {
 
 			for i, inst := range cfg.Instances {
 				fmt.Fprintf(os.Stdout, "Checking %d of %d: %s\n", i+1, total, inst.Name)
-
-				row := []string{inst.Name}
-				ctx := context.Background()
-
-				// Check 1: login possible?
-				result, err := client.Run(ctx, inst, "whoami")
-				if err != nil || result == "" {
-					row = append(row, "no", "n/a")
-					rows = append(rows, row)
-					continue
-				}
-				row = append(row, "yes")
-
-				// Check 2: sudo possible? (only if password configured)
-				if inst.SudoPassword != "" {
-					result, err = client.RunWithSudo(ctx, inst, "whoami")
-					if err != nil || result == "" {
-						row = append(row, "no")
-					} else {
-						row = append(row, "yes")
-					}
-				} else {
-					row = append(row, "n/a")
-				}
-
-				rows = append(rows, row)
+				rows = append(rows, validateInstance(client, inst, timeout))
 			}
 
 			fmt.Fprintln(os.Stdout)
