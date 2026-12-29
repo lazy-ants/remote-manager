@@ -12,6 +12,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// rebootCheckCommand succeeds either way, so an error always means that the server
+// could not be checked and is never mistaken for "no".
+const rebootCheckCommand = "test -e /var/run/reboot-required && echo yes || echo no"
+
 func newCheckRebootCmd() *cobra.Command {
 	var reboot bool
 
@@ -35,25 +39,16 @@ func newCheckRebootCmd() *cobra.Command {
 			}
 
 			// Pass 1: check if reboot required (no sudo needed)
-			result := r.Run(context.Background(), cfg.Instances, "ls /var/run/reboot-required", false, output.ProgressCallback(bar))
+			result := r.Run(context.Background(), cfg.Instances, rebootCheckCommand, false, output.ProgressCallback(bar))
 			bar.Finish()
 
-			// Transform: file exists = "yes", otherwise "no"
 			for i := range result.Results {
 				result.Results[i].Value = interpretRebootCheck(result.Results[i].Value)
 			}
 
-			// Servers that errored on ls get "no" (file doesn't exist returns error)
-			for _, e := range result.Errors {
-				result.Results = append(result.Results, runner.Result{
-					Name:  e.Name,
-					Value: "no",
-				})
-			}
-			result.Errors = nil
-
 			fmt.Fprintln(os.Stdout)
 			output.RenderTable(os.Stdout, result.Results, []string{"Name", "Reboot required?"})
+			output.RenderErrors(os.Stdout, result.Errors, result.Timeouts)
 
 			// Pass 2: reboot servers that need it
 			if reboot {
@@ -95,9 +90,14 @@ func newCheckRebootCmd() *cobra.Command {
 	return cmd
 }
 
+// interpretRebootCheck keeps "yes" and "no" and marks anything else as unknown.
+// Only the last line counts, because a login shell may print something first.
 func interpretRebootCheck(value string) string {
-	if strings.TrimSpace(value) == "/var/run/reboot-required" {
-		return "yes"
+	lines := strings.Split(strings.TrimSpace(value), "\n")
+	switch last := strings.TrimSpace(lines[len(lines)-1]); last {
+	case "yes", "no":
+		return last
+	default:
+		return "unknown"
 	}
-	return "no"
 }
