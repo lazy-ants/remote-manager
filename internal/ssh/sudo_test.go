@@ -124,3 +124,15 @@ func TestSudoCommandsMayHaveQuotes(t *testing.T) {
 		t.Errorf("got %q, %v, want %q", got, err, want)
 	}
 }
+
+// Without a password prompt, as with NOPASSWD, sudo leaves the password on stdin.
+func TestScriptNeverSeesThePassword(t *testing.T) {
+	c, inst := sudoServer(t)
+	for _, noPassword := range []string{"", "1"} {
+		t.Setenv("FAKE_SUDO_NOPASSWD", noPassword)
+		got, err := c.RunScriptWithSudo(context.Background(), inst, "echo 'one'\n(( 1 )) && echo two\n")
+		if want := "one\ntwo"; err != nil || got != want {
+			t.Errorf("NOPASSWD=%q: got %q, %v, want %q", noPassword, got, err, want)
+		}
+	}
+}

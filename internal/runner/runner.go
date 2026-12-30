@@ -76,8 +76,8 @@ func (r *Runner) Run(ctx context.Context, instances []config.ServerInstance, com
 	return result
 }
 
-// RunWithSudoAndStdin executes a command with sudo and additional stdin on all instances.
-func (r *Runner) RunWithSudoAndStdin(ctx context.Context, instances []config.ServerInstance, command string, stdinContent string, onProgress ProgressFunc) *RunResult {
+// RunScriptWithSudo runs a bash script as root on all instances.
+func (r *Runner) RunScriptWithSudo(ctx context.Context, instances []config.ServerInstance, script string, onProgress ProgressFunc) *RunResult {
 	result := &RunResult{}
 	var mu sync.Mutex
 
@@ -95,7 +95,7 @@ func (r *Runner) RunWithSudoAndStdin(ctx context.Context, instances []config.Ser
 			timeoutCtx, cancel := context.WithTimeout(ctx, r.Timeout)
 			defer cancel()
 
-			output, err := r.Executor.RunWithSudoAndStdin(timeoutCtx, inst, command, stdinContent)
+			output, err := r.Executor.RunScriptWithSudo(timeoutCtx, inst, script)
 
 			mu.Lock()
 			defer mu.Unlock()

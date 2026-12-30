@@ -34,10 +34,9 @@ func newSystemInfoCmd() *cobra.Command {
 				Timeout:     timeout,
 			}
 
-			result := r.RunWithSudoAndStdin(
+			result := r.RunScriptWithSudo(
 				context.Background(),
 				cfg.Instances,
-				"bash -s",
 				systemInfoScript,
 				output.ProgressCallback(bar),
 			)

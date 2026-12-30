@@ -19,7 +19,7 @@ import (
 type Executor interface {
 	Run(ctx context.Context, instance config.ServerInstance, command string) (string, error)
 	RunWithSudo(ctx context.Context, instance config.ServerInstance, command string) (string, error)
-	RunWithSudoAndStdin(ctx context.Context, instance config.ServerInstance, command string, stdinContent string) (string, error)
+	RunScriptWithSudo(ctx context.Context, instance config.ServerInstance, script string) (string, error)
 	Close() error
 }
 
@@ -259,15 +259,14 @@ func (c *SSHClient) RunWithSudo(ctx context.Context, instance config.ServerInsta
 	return c.runSession(ctx, instance, sudoCmd, stdin)
 }
 
-func (c *SSHClient) RunWithSudoAndStdin(ctx context.Context, instance config.ServerInstance, command string, stdinContent string) (string, error) {
+// RunScriptWithSudo runs a bash script as root. The script is an argument and not the input of bash:
+// sudo leaves the password on stdin when it does not need it, as with NOPASSWD, and bash would run
+// the password as a command and print it in the error.
+func (c *SSHClient) RunScriptWithSudo(ctx context.Context, instance config.ServerInstance, script string) (string, error) {
 	if instance.SudoPassword == "" {
 		return "", fmt.Errorf("%s needs sudo password", instance.Name)
 	}
-
-	sudoCmd := fmt.Sprintf("%s %s", sudo, command)
-	stdin := instance.SudoPassword + "\n" + stdinContent
-
-	return c.runSession(ctx, instance, sudoCmd, stdin)
+	return c.runSession(ctx, instance, sudo+" bash -c "+quote(script), instance.SudoPassword+"\n")
 }
 
 func (c *SSHClient) Close() error {
