@@ -21,6 +21,16 @@ jobs:
       - name: Test
         run: go test ./...
 
+      - name: Test with the real sudo
+        run: |
+          sudo useradd --create-home sudotest
+          echo 'sudotest:s3cret' | sudo chpasswd
+          printf '%s\n' 'sudotest ALL=(ALL) ALL' 'Defaults:sudotest timestamp_timeout=0' |
+            sudo tee /etc/sudoers.d/sudotest
+          go test -c -o /tmp/ssh.test ./internal/ssh
+          cd /tmp
+          sudo -u sudotest env REAL_SUDO_PASSWORD=s3cret /tmp/ssh.test -test.v -test.run 'Sudo|Script'
+
       - name: Build
         run: CGO_ENABLED=0 go build -o remote-manager .
 
