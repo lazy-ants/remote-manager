@@ -234,6 +234,10 @@ func (c *SSHClient) Run(ctx context.Context, instance config.ServerInstance, com
 	return c.runSession(ctx, instance, command, "")
 }
 
+// sudo reads the password from stdin and prints no prompt. A prompt has no line break after it, so
+// the first line of the command's output would be glued to it.
+const sudo = "sudo -S -p ''"
+
 func (c *SSHClient) RunWithSudo(ctx context.Context, instance config.ServerInstance, command string) (string, error) {
 	if instance.SudoPassword == "" {
 		return "", fmt.Errorf("%s needs sudo password", instance.Name)
@@ -241,18 +245,13 @@ func (c *SSHClient) RunWithSudo(ctx context.Context, instance config.ServerInsta
 
 	var sudoCmd string
 	if strings.ContainsAny(command, "&&|;") {
-		sudoCmd = fmt.Sprintf("sudo -S sh -c '%s'", command)
+		sudoCmd = fmt.Sprintf("%s sh -c '%s'", sudo, command)
 	} else {
-		sudoCmd = fmt.Sprintf("sudo -S %s", command)
+		sudoCmd = fmt.Sprintf("%s %s", sudo, command)
 	}
 
 	stdin := instance.SudoPassword + "\n"
-	output, err := c.runSession(ctx, instance, sudoCmd, stdin)
-
-	// Strip sudo password prompt from output
-	output = stripSudoPrompt(output)
-
-	return output, err
+	return c.runSession(ctx, instance, sudoCmd, stdin)
 }
 
 func (c *SSHClient) RunWithSudoAndStdin(ctx context.Context, instance config.ServerInstance, command string, stdinContent string) (string, error) {
@@ -260,13 +259,10 @@ func (c *SSHClient) RunWithSudoAndStdin(ctx context.Context, instance config.Ser
 		return "", fmt.Errorf("%s needs sudo password", instance.Name)
 	}
 
-	sudoCmd := fmt.Sprintf("sudo -S %s", command)
+	sudoCmd := fmt.Sprintf("%s %s", sudo, command)
 	stdin := instance.SudoPassword + "\n" + stdinContent
 
-	output, err := c.runSession(ctx, instance, sudoCmd, stdin)
-	output = stripSudoPrompt(output)
-
-	return output, err
+	return c.runSession(ctx, instance, sudoCmd, stdin)
 }
 
 func (c *SSHClient) Close() error {
@@ -281,16 +277,4 @@ func (c *SSHClient) Close() error {
 		delete(c.clients, key)
 	}
 	return lastErr
-}
-
-func stripSudoPrompt(output string) string {
-	lines := strings.Split(output, "\n")
-	var filtered []string
-	for _, line := range lines {
-		if strings.HasPrefix(line, "[sudo] password for") {
-			continue
-		}
-		filtered = append(filtered, line)
-	}
-	return strings.TrimSpace(strings.Join(filtered, "\n"))
 }

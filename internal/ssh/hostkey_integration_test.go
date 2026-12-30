@@ -20,6 +20,12 @@ import (
 // command with "ok" and returns its address and host public key.
 func startServer(t *testing.T) (string, ssh.PublicKey) {
 	t.Helper()
+	return startServerWith(t, answerExec)
+}
+
+// startServerWith is startServer with another answer to the channels a client opens.
+func startServerWith(t *testing.T, answer func(ssh.NewChannel)) (string, ssh.PublicKey) {
+	t.Helper()
 	_, priv, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +57,7 @@ func startServer(t *testing.T) (string, ssh.PublicKey) {
 				defer sc.Close()
 				go ssh.DiscardRequests(reqs)
 				for ch := range chans {
-					go answerExec(ch)
+					go answer(ch)
 				}
 			}()
 		}
