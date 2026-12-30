@@ -5,10 +5,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// log4jCommand lists Log4j core jars. It must not contain single quotes: sudo
-// commands are wrapped in sh -c '...'. A directory that cannot be read, such as
+// log4jCommand lists Log4j core jars. A directory that cannot be read, such as
 // another user's FUSE mount, must not turn the whole search into an error.
-const log4jCommand = `find / -path /proc -prune -o -name log4j-core\*.jar -print 2>/dev/null; true`
+const log4jCommand = `find / -path /proc -prune -o -name 'log4j-core*.jar' -print 2>/dev/null; true`
 
 func newLog4jCmd() *cobra.Command {
 	return &cobra.Command{

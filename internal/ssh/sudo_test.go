@@ -116,3 +116,11 @@ func TestSudoWithAWrongPasswordIsAnError(t *testing.T) {
 		t.Errorf("no error, output %q", got)
 	}
 }
+
+func TestSudoCommandsMayHaveQuotes(t *testing.T) {
+	c, inst := sudoServer(t)
+	got, err := c.RunWithSudo(context.Background(), inst, `echo 'a;  b' && echo "it's"`)
+	if want := "a;  b\nit's"; err != nil || got != want {
+		t.Errorf("got %q, %v, want %q", got, err, want)
+	}
+}

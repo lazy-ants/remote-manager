@@ -27,8 +27,7 @@ func TestLog4jCommandFindsCoreJars(t *testing.T) {
 	}
 
 	command := strings.Replace(log4jCommand, "find / -path /proc", "find "+root+" -path "+root+"/proc", 1)
-	// The same wrapping a sudo command gets on the server.
-	out, err := exec.Command("sh", "-c", "sh -c '"+command+"'").CombinedOutput()
+	out, err := exec.Command("sh", "-c", command).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}

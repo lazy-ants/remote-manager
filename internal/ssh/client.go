@@ -238,14 +238,19 @@ func (c *SSHClient) Run(ctx context.Context, instance config.ServerInstance, com
 // the first line of the command's output would be glued to it.
 const sudo = "sudo -S -p ''"
 
+// quote makes s a single word of a POSIX shell.
+func quote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
 func (c *SSHClient) RunWithSudo(ctx context.Context, instance config.ServerInstance, command string) (string, error) {
 	if instance.SudoPassword == "" {
 		return "", fmt.Errorf("%s needs sudo password", instance.Name)
 	}
 
 	var sudoCmd string
-	if strings.ContainsAny(command, "&&|;") {
-		sudoCmd = fmt.Sprintf("%s sh -c '%s'", sudo, command)
+	if strings.ContainsAny(command, "&|;") {
+		sudoCmd = fmt.Sprintf("%s sh -c %s", sudo, quote(command))
 	} else {
 		sudoCmd = fmt.Sprintf("%s %s", sudo, command)
 	}
